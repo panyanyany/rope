@@ -14,14 +14,14 @@ import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { collectLayoutMetrics, analyzeLayoutMetrics } from './layout-metrics.mjs';
 
-const DEFAULT_CONTENT_SELECTOR = [
-  'main article',
-  'main tbody tr',
-  'main [role="listitem"]',
-  'main section > ul > li',
-  'main form',
-].join(', ');
+/** Translate the inferred first content item's document coordinate to viewport coordinates. */
+export function inferFirstContentTop(layout) {
+  const firstItem = layout?.items?.[0];
+  if (!Number.isFinite(firstItem?.top)) return null;
+  return firstItem.top - (Number.isFinite(layout?.viewport?.scrollY) ? layout.viewport.scrollY : 0);
+}
 
 /** 打印命令行帮助信息。 */
 export function formatUsage() {
@@ -39,7 +39,7 @@ export function formatUsage() {
   --header <Key:Value>       请求注入的 HTTP Header（可重复传参）
   --wait-selector <css>      截图前等待出现的选择器
   --wait-ms <ms>             页面稳定后额外等待毫秒数（默认: 400）
-  --content-selector <css>   主内容区首条节点选择器（用于首屏 Chrome 占比测算）
+  --content-selector <css>   主内容条目选择器（默认自动推断；用于首屏 Chrome 占比与布局指标测算）
   --skip-webkit              跳过 WebKit 移动抽检
   --playwright-path <path>   指定 playwright / playwright-core 模块路径
   --chromium-path <path>     指定 Chromium 可执行文件路径
@@ -59,7 +59,7 @@ export function parseCliArgs(argv) {
     headers: {},
     waitSelector: '',
     waitMs: 400,
-    contentSelector: DEFAULT_CONTENT_SELECTOR,
+    contentSelector: '',
     skipWebkit: false,
     playwrightPath: process.env.PLAYWRIGHT_MODULE || '',
     chromiumPath: '',
@@ -217,10 +217,11 @@ export function analyzeAuditSnapshot(snapshot, options = {}) {
   const vpHeight = snapshot?.viewport?.height ?? 0;
   const isMobile = vpWidth > 0 && vpWidth <= (options.mobileMaxWidth ?? 768);
 
-  const pushFinding = (invariant, severity, message, target = '', detail = undefined) => {
+  const pushFinding = (invariant, severity, message, target = '', detail = undefined, ruleType = 'heuristic') => {
     rawFindings.push({
       invariant,
       severity,
+      ruleType,
       message,
       ...(target ? { target } : {}),
       ...(detail !== undefined ? { detail } : {}),
@@ -236,7 +237,8 @@ export function analyzeAuditSnapshot(snapshot, options = {}) {
       'P0',
       `文档根节点发生横向溢出（scrollWidth=${docEl.scrollWidth} > clientWidth=${docEl.clientWidth}）`,
       'html',
-      docEl
+      docEl,
+      'hard'
     );
   }
   if (mainEl && mainEl.scrollWidth > mainEl.clientWidth + 1) {
@@ -245,7 +247,8 @@ export function analyzeAuditSnapshot(snapshot, options = {}) {
       'P0',
       `<main> 容器发生横向溢出（scrollWidth=${mainEl.scrollWidth} > clientWidth=${mainEl.clientWidth}）`,
       'main',
-      mainEl
+      mainEl,
+      'hard'
     );
   }
   for (const item of snapshot?.overflow?.protrudingElements ?? []) {
@@ -254,7 +257,8 @@ export function analyzeAuditSnapshot(snapshot, options = {}) {
       'P0',
       `可见元素右缘越过视口边界（right=${item.right} > viewportWidth=${vpWidth}）`,
       item.selector || item.text || 'element',
-      item
+      item,
+      'hard'
     );
   }
 
@@ -281,64 +285,114 @@ export function analyzeAuditSnapshot(snapshot, options = {}) {
       const b = controls[j];
       if (!a.rect || !b.rect) continue;
       if (a.containerId && b.containerId && a.containerId !== b.containerId) continue;
-      if (Math.abs(a.rect.top - b.rect.top) <= 8) {
+      const aCenter = a.rect.top + a.rect.height / 2;
+      const bCenter = b.rect.top + b.rect.height / 2;
+      const centerAligned = Math.abs(aCenter - bCenter) <= 0.5;
+      if (!centerAligned && Math.abs(a.rect.top - b.rect.top) <= 8 && Math.abs(a.rect.height - b.rect.height) > 2) {
         const diff = Math.abs(a.rect.height - b.rect.height);
-        if (diff > 2) {
-          const key = `${a.selector || a.label}|${b.selector || b.label}`;
-          if (reportedRowPairs.has(key)) continue;
-          reportedRowPairs.add(key);
-          pushFinding(
-            'form-control-consistency',
-            'P1',
-            `同排交互控件高度失齐（${a.rect.height}px vs ${b.rect.height}px，差值 ${Math.round(diff * 10) / 10}px）`,
-            key,
-            { a: a.rect, b: b.rect }
-          );
-        }
+        const key = `${a.selector || a.label}|${b.selector || b.label}`;
+        if (reportedRowPairs.has(key)) continue;
+        reportedRowPairs.add(key);
+        pushFinding(
+          'form-control-consistency',
+          'P1',
+          `同排控件顶边接近但高度不同（${a.rect.height}px vs ${b.rect.height}px，差值 ${Math.round(diff * 10) / 10}px）；请结合基线和实际布局核对`,
+          key,
+          { a: a.rect, b: b.rect },
+          'heuristic'
+        );
       }
     }
   }
 
-  // 3. 移动端触控热区（P1）& 带框高胶囊（advisory）
-  if (isMobile) {
-    for (const target of snapshot?.touchTargets ?? []) {
-      const minW = target.rect?.width ?? 0;
-      const minH = target.rect?.height ?? 0;
-      const effectiveH = Math.max(minH, target.compositeRect?.height ?? 0);
-      const dense = Boolean(target.inDenseList ?? target.inMainList);
-      if (dense) {
-        const minDenseW = 23.5;
-        if (!target.isInlineParagraphLink && (minW < minDenseW || effectiveH < 23.5)) {
-          pushFinding(
-            'touch-and-pill-proportion',
-            'P1',
-            `高密度列表内交互热区低于 WCAG 24×24px 底线（实测 ${Math.round(minW)}×${Math.round(effectiveH)}px）`,
-            target.selector || target.label || target.tag,
-            target.rect
-          );
-        }
-        if (target.hasVisibleBorder && minH >= 36 && !target.isTab) {
-          pushFinding(
-            'touch-and-pill-proportion',
-            'advisory',
-            `列表内带框交互标签未分离热区与视觉外壳（带边框视觉高达 ${Math.round(minH)}px）`,
-            target.selector || target.label || target.tag,
-            target.rect
-          );
-        }
-      } else if (!target.isInlineParagraphLink) {
-        const minStandaloneW = target.compositeRect ? 37.5 : 43.5;
-        if (minW < minStandaloneW || effectiveH < 43.5) {
-          pushFinding(
-            'touch-and-pill-proportion',
-            'P1',
-            `移动端交互热区低于 44×44px 底线（实测 ${Math.round(minW)}×${Math.round(effectiveH)}px）`,
-            target.selector || target.label || target.tag,
-            target.rect
-          );
-        }
+  // 3. WCAG 2.2 AA 触控目标尺寸与间距；44px 仅作移动端主要操作建议。
+  {
+    const targets = (snapshot?.touchTargets ?? []).filter((t) => t.rect && t.rect.width > 0 && t.rect.height > 0);
+    const hasCoordinates = (r) => (Number.isFinite(r.left) || Number.isFinite(r.x) || Number.isFinite(r.right)) &&
+      (Number.isFinite(r.top) || Number.isFinite(r.y) || Number.isFinite(r.bottom));
+    const rectOf = (r) => ({
+      left: r.left ?? r.x ?? (r.right - r.width), top: r.top ?? r.y ?? (r.bottom - r.height),
+      right: r.right ?? ((r.left ?? r.x) + r.width),
+      bottom: r.bottom ?? ((r.top ?? r.y) + r.height),
+      width: r.width, height: r.height,
+    });
+    const spacingCircleOverlaps = (small, other) => {
+      const a = rectOf(small.rect);
+      const b = rectOf(other.rect);
+      const ax = (a.left + a.right) / 2;
+      const ay = (a.top + a.bottom) / 2;
+      const otherUndersized = b.width < 24 || b.height < 24;
+      if (otherUndersized) {
+        const bx = (b.left + b.right) / 2;
+        const by = (b.top + b.bottom) / 2;
+        if (Math.hypot(ax - bx, ay - by) < 24) return true;
       }
-    }
+      const nearestX = Math.max(b.left, Math.min(ax, b.right));
+      const nearestY = Math.max(b.top, Math.min(ay, b.bottom));
+      return Math.hypot(ax - nearestX, ay - nearestY) < 12;
+    };
+    const targetsOverlap = (aTarget, bTarget) => {
+      const a = rectOf(aTarget.rect);
+      const b = rectOf(bTarget.rect);
+      return Math.min(a.right, b.right) > Math.max(a.left, b.left) &&
+        Math.min(a.bottom, b.bottom) > Math.max(a.top, b.top);
+    };
+    targets.forEach((target, index) => {
+      const width = target.rect.width;
+      const height = target.rect.height;
+      const undersized = width < 24 || height < 24;
+      const overlaps = targets
+        .map((other, otherIndex) => ({ other, otherIndex }))
+        .filter(({ otherIndex }) => otherIndex !== index)
+        .filter(({ other }) => hasCoordinates(target.rect) && hasCoordinates(other.rect))
+        .filter(({ other }) => spacingCircleOverlaps(target, other));
+      const actualOverlaps = targets
+        .map((other, otherIndex) => ({ other, otherIndex }))
+        .filter(({ otherIndex }) => otherIndex > index)
+        .filter(({ other }) => hasCoordinates(target.rect) && hasCoordinates(other.rect))
+        .filter(({ other }) => targetsOverlap(target, other));
+      const subject = target.selector || target.label || target.tag;
+      const exceptionCandidate = target.isInlineParagraphLink || target.hasEquivalentTarget || target.uaControlled || target.isEssential;
+      const exceptionHint = exceptionCandidate
+        ? '文本链接、等价目标、用户代理控件或必要目标例外需要人工核查'
+        : '';
+      if (undersized && overlaps.length > 0 && !exceptionCandidate) {
+        pushFinding(
+          'touch-target-size', 'P1',
+          `点击目标小于 WCAG 2.2 AA 的 24×24 CSS px，且 24px 间距圆与其他目标相交（实测 ${Math.round(width)}×${Math.round(height)}px）`,
+          subject, { rect: target.rect, spacingOverlaps: overlaps.map(({ other }) => other.selector || other.label || other.tag) }, 'hard'
+        );
+      } else if (undersized) {
+        const spacingStatus = !hasCoordinates(target.rect) || overlaps.length
+          ? '坐标不足或几何间距未满足例外条件'
+          : '当前几何未发现间距圆相交';
+        pushFinding(
+          'touch-target-spacing-review', 'advisory',
+          `目标小于 24×24 CSS px；${exceptionCandidate ? exceptionHint : spacingStatus}，需人工核查，不据此判断合规`,
+          subject, { rect: target.rect, spacingExceptionCandidate: hasCoordinates(target.rect) && !overlaps.length, exceptionCandidate }, 'heuristic'
+        );
+      }
+      if (actualOverlaps.length > 0) {
+        pushFinding(
+          'touch-target-overlap', 'advisory',
+          `点击目标的实际边界与其他点击目标重叠，需核对遮挡与点击归属`, subject,
+          { rect: target.rect, overlaps: actualOverlaps.map(({ other }) => other.selector || other.label || other.tag) }, 'heuristic'
+        );
+      }
+      if (isMobile && (width < 44 || height < 44) && target.isPrimaryAction && !target.inDenseList && !target.isCompact && target.tag !== 'a' && !target.isLink && !target.isInlineParagraphLink && !target.isTab) {
+        pushFinding(
+          'touch-target-comfort', 'advisory',
+          `点击目标小于 44×44 CSS px；44px 是经验舒适度参考值，不是 WCAG 2.2 AA 底线`,
+          subject, { rect: target.rect }, 'heuristic'
+        );
+      }
+      if (target.hasVisibleBorder && height >= 36 && !target.isTab && (target.inDenseList || target.isCompact)) {
+        pushFinding(
+          'touch-and-pill-proportion', 'advisory',
+          `紧凑语义列表中的带框目标可考虑分离热区与视觉外壳`, subject, target.rect, 'heuristic'
+        );
+      }
+    });
   }
 
   // 4. 移动端首屏 Chrome 高度占比（advisory 启发式线索）
@@ -388,18 +442,20 @@ export function analyzeAuditSnapshot(snapshot, options = {}) {
     pushFinding(
       'typography-and-contrast',
       'P2',
-      `存在小于 12px 的魔法小字（${textItem.fontSize}px）`,
+      `字号小于经验参考值 12px（${textItem.fontSize}px），请结合阅读任务和缩放检查`,
       textItem.selector || textItem.text || 'text',
-      textItem
+      textItem,
+      'heuristic'
     );
   }
   for (const primary of snapshot?.typography?.smallCjkPrimary ?? []) {
     pushFinding(
       'typography-and-contrast',
       'P1',
-      `中文主正文/条目主标题低于 14px 可读下限（${primary.fontSize}px）`,
+      `中文正文或条目标题字号低于经验参考值 14px（${primary.fontSize}px），请结合实际阅读检查`,
       primary.selector || primary.text || 'cjk-primary',
-      primary
+      primary,
+      'heuristic'
     );
   }
   for (const num of snapshot?.typography?.nonTabularNumbers ?? []) {
@@ -408,7 +464,8 @@ export function analyzeAuditSnapshot(snapshot, options = {}) {
       'P2',
       `统计数字未启用 tabular-nums 等宽对齐`,
       num.selector || num.text || 'number',
-      num
+      num,
+      'heuristic'
     );
   }
   if (isMobile) {
@@ -434,7 +491,8 @@ export function analyzeAuditSnapshot(snapshot, options = {}) {
           'P1',
           `交互控件边框对比度低于 WCAG AA 非文本 3.0:1 门槛（实测 ${contrastItem.ratio}:1）`,
           contrastItem.selector || contrastItem.label || 'control-border',
-          contrastItem
+          contrastItem,
+          'hard'
         );
       }
     } else {
@@ -445,7 +503,8 @@ export function analyzeAuditSnapshot(snapshot, options = {}) {
           'P0',
           `${contrastItem.kind === 'placeholder' ? '占位符' : '文本'}对比度低于 WCAG AA ${minRatio}:1 门槛（实测 ${contrastItem.ratio}:1）`,
           contrastItem.selector || contrastItem.text || 'text',
-          contrastItem
+          contrastItem,
+          'hard'
         );
       }
     }
@@ -456,11 +515,12 @@ export function analyzeAuditSnapshot(snapshot, options = {}) {
       axeViolation.impact === 'critical' || axeViolation.impact === 'serious' ? 'P0' : 'P1',
       `axe-core 无障碍违规 [${axeViolation.id}]: ${axeViolation.help}`,
       axeViolation.target || axeViolation.id,
-      axeViolation
+      axeViolation,
+      'hard'
     );
   }
 
-  // 7. z-index 层级阶梯（P0 遮挡 / advisory 低于参考阶梯 50）
+  // 7. z-index 经验线索；层级值不能单独证明实际遮挡。
   const maxStickyZ = snapshot?.layering?.maxStickyZ ?? 0;
   for (const dialog of snapshot?.layering?.dialogs ?? []) {
     const rawZ = String(dialog.zIndex ?? 'auto');
@@ -470,17 +530,19 @@ export function analyzeAuditSnapshot(snapshot, options = {}) {
       pushFinding(
         'z-index-layering',
         'P0',
-        `浮层或弹窗 z-index (${rawZ}) 未高于粘性定位元素最高层级 (${maxStickyZ})，存在遮挡风险`,
+        `浮层或弹窗 z-index (${rawZ}) 未高于粘性定位元素最高层级 (${maxStickyZ})；可能存在覆盖，需核对实际遮挡`,
         dialog.selector || dialog.label || defaultTarget,
-        { dialogZ: rawZ, maxStickyZ, kind: dialog.kind || 'dialog' }
+        { dialogZ: rawZ, maxStickyZ, kind: dialog.kind || 'dialog' },
+        'heuristic'
       );
     } else if (dialog.kind !== 'menu' && numericZ < 50) {
       pushFinding(
         'z-index-layering',
         'advisory',
-        `浮层或弹窗 z-index (${rawZ}) 低于标准浮层阶梯 50`,
+        `浮层或弹窗 z-index (${rawZ}) 低于经验参考值 50；请核对项目约定及实际层级`,
         dialog.selector || dialog.label || defaultTarget,
-        { dialogZ: rawZ, maxStickyZ, kind: dialog.kind || 'dialog' }
+        { dialogZ: rawZ, maxStickyZ, kind: dialog.kind || 'dialog' },
+        'heuristic'
       );
     }
   }
@@ -488,7 +550,7 @@ export function analyzeAuditSnapshot(snapshot, options = {}) {
   // 按相同 (invariant, severity, target, message) 去重合并并累计 occurrences
   const dedupMap = new Map();
   for (const item of rawFindings) {
-    const key = `${item.invariant}|${item.severity}|${item.target || ''}|${item.message}`;
+    const key = `${item.invariant}|${item.severity}|${item.ruleType}|${item.target || ''}|${item.message}`;
     const existing = dedupMap.get(key);
     if (existing) {
       existing.occurrences += 1;
@@ -827,14 +889,11 @@ async function collectPageSnapshot(page, contentSelector) {
     }
 
     // 3. 触控热区与带框标签尺寸
-    const denseContainers = new WeakSet();
-    for (const container of document.querySelectorAll('main, main section, main ul, main ol, main tbody, main [role="list"], main div')) {
-      const count = container.querySelectorAll(':scope > article, :scope > tr, :scope > li, :scope > [role="listitem"]').length;
-      if (count >= 5) denseContainers.add(container);
-    }
+    // Density follows list semantics or an explicit declaration. Row count
+    // never changes the WCAG target-size threshold.
 
     const touchTargets = [];
-    for (const el of document.querySelectorAll('header a, header button, main a, main button, main input:not([type="hidden"]), main select, main summary, main [role="button"]')) {
+    for (const el of document.querySelectorAll('header a[href], header button, header [role="button"], header [role="link"], main a[href], main button, main input:not([type="hidden"]), main select, main summary, main [role="button"], main [role="link"]')) {
       if (el.closest('[aria-hidden="true"]')) continue;
       if (!isBoxRendered(el, el.tagName === 'SELECT')) continue;
       if (el.tagName === 'SELECT' && parseFloat(getComputedStyle(el).opacity || '1') <= 0.02) continue;
@@ -843,7 +902,12 @@ async function collectPageSnapshot(page, contentSelector) {
       const hasVisibleBorder = borderW >= 1 && s.borderTopStyle !== 'none';
       const inPara = Boolean(el.closest('p')) && el.tagName === 'A';
       const listRow = el.closest('article, tr, [role="listitem"]') || el.closest('li');
-      const inDenseList = Boolean(listRow && listRow.parentElement && denseContainers.has(listRow.parentElement));
+      const listContainer = listRow?.parentElement;
+      const inSemanticList = Boolean(listContainer && /^(UL|OL|TBODY)$/.test(listContainer.tagName)) ||
+        Boolean(listContainer?.getAttribute('role') === 'list');
+      const densityDeclaration = el.closest('[data-density]')?.getAttribute('data-density') ||
+        listRow?.getAttribute('data-density') || '';
+      const isCompact = densityDeclaration === 'compact' || densityDeclaration === 'dense';
       const compBox = findCompositeControl(el);
       touchTargets.push({
         tag: el.tagName.toLowerCase(),
@@ -852,7 +916,13 @@ async function collectPageSnapshot(page, contentSelector) {
         rect: toRect(el.getBoundingClientRect()),
         compositeRect: compBox ? toRect(compBox.getBoundingClientRect()) : null,
         isInlineParagraphLink: inPara,
-        inDenseList,
+        isLink: el.matches('a[href], [role="link"]'),
+        inDenseList: inSemanticList || isCompact,
+        isCompact,
+        hasEquivalentTarget: el.hasAttribute('data-equivalent-target'),
+        uaControlled: el.matches('input, select, textarea, summary'),
+        isEssential: el.hasAttribute('data-essential-target'),
+        isPrimaryAction: el.hasAttribute('data-primary-action') || el.matches('button[type="submit"]') || Boolean(el.closest('header')),
         hasVisibleBorder,
         isTab: el.getAttribute('role') === 'tab',
       });
@@ -885,11 +955,17 @@ async function collectPageSnapshot(page, contentSelector) {
       const rows = [];
       for (const child of visibleChildren) {
         const cr = child.getBoundingClientRect();
-        const existing = rows.find((r) => Math.abs(r.top - cr.top) <= 10);
+        const existing = rows.find((r) => {
+          const verticalOverlap = Math.min(r.bottom, cr.bottom) - Math.max(r.top, cr.top);
+          const shorterHeight = Math.min(r.bottom - r.top, cr.height);
+          return Math.abs(r.top - cr.top) <= 10 || verticalOverlap >= shorterHeight * 0.5;
+        });
         if (existing) {
           existing.items.push(cr);
+          existing.bottom = Math.max(existing.bottom, cr.bottom);
+          existing.top = Math.min(existing.top, cr.top);
         } else {
-          rows.push({ top: cr.top, items: [cr] });
+          rows.push({ top: cr.top, bottom: cr.bottom, items: [cr] });
         }
       }
       if (rows.length >= 2) {
@@ -1021,7 +1097,7 @@ async function collectPageSnapshot(page, contentSelector) {
         }
       }
 
-      if (vpWidth <= 768 && directText.length >= 8 && el.matches('p, [role="alert"], [role="status"], h1, h2')) {
+      if (vpWidth <= 768 && directText.length >= 8 && el.matches('p, div, span, [role="alert"], [role="status"], h1, h2')) {
         try {
           const textNode = Array.from(el.childNodes).find((n) => n.nodeType === 3 && (n.textContent || '').trim().length >= 8);
           if (textNode) {
@@ -1039,13 +1115,13 @@ async function collectPageSnapshot(page, contentSelector) {
               }
             }
             if (lineBoxes.length >= 2) {
-              const firstW = lineBoxes[0].right - lineBoxes[0].left;
+              const widestW = Math.max(...lineBoxes.map((line) => line.right - line.left));
               const lastW = lineBoxes[lineBoxes.length - 1].right - lineBoxes[lineBoxes.length - 1].left;
-              if (firstW > 0 && lastW / firstW < 0.22 && mobileWidows.length < 8) {
+              if (widestW > 0 && lastW / widestW < 0.28 && mobileWidows.length < 8) {
                 mobileWidows.push({
                   selector: selectorHint(el),
                   text: directText.slice(0, 40),
-                  firstLineWidth: Math.round(firstW),
+                  firstLineWidth: Math.round(widestW),
                   lastLineWidth: Math.round(lastW),
                 });
               }
@@ -1118,33 +1194,40 @@ async function collectPageSnapshot(page, contentSelector) {
 }
 
 /** 尝试加载本地安装的 axe-core 并采集 WCAG AA 对比度与语义违规。 */
-async function tryRunAxe(page) {
+export async function tryRunAxe(page, { axePath: injectedAxePath = '' } = {}) {
   let axePath = '';
-  try {
-    const cwdRequire = createRequire(path.join(process.cwd(), 'package.json'));
-    axePath = cwdRequire.resolve('axe-core/axe.min.js');
-  } catch {
-    return { available: false, reason: '未安装 axe-core', violations: [] };
+  if (injectedAxePath) {
+    axePath = injectedAxePath;
+  } else {
+    try {
+      const cwdRequire = createRequire(path.join(process.cwd(), 'package.json'));
+      axePath = cwdRequire.resolve('axe-core/axe.min.js');
+    } catch {
+      return { available: false, reason: '未安装 axe-core', violations: [] };
+    }
   }
 
   try {
     await page.addScriptTag({ path: axePath });
     const res = await page.evaluate(async () => {
       // @ts-ignore 运行时注入的全局 axe
-      if (!window.axe) return [];
+      if (!window.axe) return { available: false, reason: '注入后 window.axe 不存在', violations: [] };
       // @ts-ignore
       const report = await window.axe.run(document, {
         runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'] },
       });
-      return report.violations.map((v) => ({
+      return { available: true, violations: report.violations.map((v) => ({
         id: v.id,
         impact: v.impact,
         help: v.help,
         nodes: v.nodes.length,
         target: v.nodes[0]?.target?.join(' ') || v.id,
-      }));
+      })) };
     });
-    return { available: true, reason: null, violations: res };
+    if (!res?.available) {
+      return { available: false, reason: res?.reason || '注入后 axe-core 未返回可用报告', violations: [] };
+    }
+    return { available: true, reason: null, violations: res.violations };
   } catch (err) {
     return {
       available: false,
@@ -1198,12 +1281,26 @@ async function auditViewport({ pw, engine, label, viewport, isMobile, opts, targ
     const axeResult = await tryRunAxe(page);
     const snapshot = await collectPageSnapshot(page, opts.contentSelector);
     snapshot.axeViolations = axeResult.violations;
+    snapshot.layout = await page.evaluate(collectLayoutMetrics, opts.contentSelector);
+    if (!opts.contentSelector) {
+      const inferredContentTop = inferFirstContentTop(snapshot.layout);
+      if (inferredContentTop !== null) snapshot.chromeBudget.firstContentTop = inferredContentTop;
+    }
 
     const screenshotName = `${label}.png`;
     const screenshotPath = path.join(screenshotsDir, screenshotName);
     await page.screenshot({ path: screenshotPath });
 
     const analysis = analyzeAuditSnapshot(snapshot);
+    const layoutFindings = snapshot.layout ? analyzeLayoutMetrics(snapshot.layout) : [];
+    const findings = [...analysis.findings, ...layoutFindings];
+    const summary = {
+      P0: findings.filter((finding) => finding.severity === 'P0').length,
+      P1: findings.filter((finding) => finding.severity === 'P1').length,
+      P2: findings.filter((finding) => finding.severity === 'P2').length,
+      advisory: findings.filter((finding) => finding.severity === 'advisory').length,
+      total: findings.length,
+    };
     await context.close();
 
     return {
@@ -1215,8 +1312,9 @@ async function auditViewport({ pw, engine, label, viewport, isMobile, opts, targ
       axeAvailable: axeResult.available,
       axeReason: axeResult.reason || null,
       chromeBudget: snapshot.chromeBudget,
-      findings: analysis.findings,
-      summary: analysis.summary,
+      layout: snapshot.layout,
+      findings,
+      summary,
     };
   } finally {
     await browser.close();

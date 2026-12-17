@@ -84,6 +84,7 @@ npx git+https://github.com/WufeiHalf/rope.git add --target ./.agents/skills
 | `rope-clear` | 按已批准批次整理文档，迁移旧布局，并保留正式决策历史。 |
 | `rope-quick` | 在单个上下文窗口内完成小任务；触及停止条件时返回完整流程。 |
 | `rope-harness-presets` | 将叶子角色绑定到宿主的原生代理预设。 |
+| [`rope-web-typography`](skills/rope-web-typography/SKILL.md) | 评审网页布局、字号、密度和热区，通过同条件截图和逐项测量验证改造效果。 |
 
 <a id="rope-layout"></a>
 <a id="rope-布局"></a>
@@ -125,7 +126,9 @@ node bin/rope.js --help
 node --test tests/*.test.mjs
 ```
 
-测试覆盖技能元数据、相对引用和 CLI 安装。技能内容还需要人工检查流程、约束和可移植性。
+测试覆盖技能元数据、相对引用、CLI 安装和排版报告比较。要运行排版的浏览器回归测试，请将 `PLAYWRIGHT_MODULE` 设为本机 Playwright 模块的绝对路径。使用独立的 Chromium 时，另设 `CHROMIUM_PATH` 指向可执行文件。未指定模块时，测试会跳过可选的浏览器用例。
+
+页面实测和截图比较的方法见[排版采证与验收](skills/rope-web-typography/references/verification.md)。技能内容还需要人工检查流程、约束和可移植性。
 
 <a id="how-our-thinking-evolved"></a>
 <a id="思路变迁"></a>

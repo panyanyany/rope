@@ -96,7 +96,9 @@ test("the CLI still reports usage and installs the bundled skills", async () => 
     for (const name of await skills()) {
       await assertReadable(join(target, name, "SKILL.md"));
     }
-    await assertReadable(join(target, "rope-web-typography", "scripts", "audit-ui.mjs"));
+    for (const script of ["audit-ui.mjs", "layout-metrics.mjs", "compare-ui.mjs"]) {
+      await assertReadable(join(target, "rope-web-typography", "scripts", script));
+    }
     await assertRemoved(join(target, "rope-go", "workflows"));
     await assertRemoved(join(target, "rope-retired"));
     await assertReadable(join(target, "rope-harness-presets", "settings.json"));
@@ -126,7 +128,7 @@ test("rope-web-typography audit-ui.mjs CLI help and invariant analyzer", async (
       ],
     },
     touchTargets: [
-      { tag: "button", selector: "button.prev", rect: { width: 28, height: 28 }, isInlineParagraphLink: false, inDenseList: false, hasVisibleBorder: false, isTab: false },
+      { tag: "button", selector: "button.prev", rect: { width: 28, height: 28 }, isInlineParagraphLink: false, inDenseList: false, isPrimaryAction: true, hasVisibleBorder: false, isTab: false },
       { tag: "a", selector: "a.short-pill", rect: { width: 96, height: 44 }, isInlineParagraphLink: false, inDenseList: true, hasVisibleBorder: true, isTab: false },
       { tag: "a", selector: "a.tiny-link", rect: { width: 64, height: 20 }, isInlineParagraphLink: false, inDenseList: true, hasVisibleBorder: false, isTab: false },
     ],
@@ -152,20 +154,20 @@ test("rope-web-typography audit-ui.mjs CLI help and invariant analyzer", async (
 
   const buggyResult = analyzeAuditSnapshot(buggySnapshot);
   assert.ok(buggyResult.summary.P0 >= 4, "expected >= 4 P0 findings");
-  assert.ok(buggyResult.summary.P1 >= 5, "expected >= 5 P1 findings");
+  assert.ok(buggyResult.summary.P1 >= 3, "expected >= 3 P1 findings");
   assert.ok(buggyResult.summary.P2 >= 2, "expected >= 2 P2 findings");
   assert.ok(buggyResult.summary.advisory >= 5, "expected >= 5 advisory findings");
   assert.ok(
-    buggyResult.findings.some((f) => f.target === "a.tiny-link" && f.severity === "P1"),
-    "expected <24px dense list link to trigger P1"
+    buggyResult.findings.some((f) => f.target === "a.tiny-link" && f.invariant === "touch-target-spacing-review" && f.ruleType === "heuristic"),
+    "expected undersized spaced link to remain a manual review candidate"
   );
 
   for (const [invariant, severity] of [
     ["horizontal-overflow", "P0"],
     ["form-control-consistency", "P1"],
     ["form-control-consistency", "advisory"],
-    ["touch-and-pill-proportion", "P1"],
     ["touch-and-pill-proportion", "advisory"],
+    ["touch-target-comfort", "advisory"],
     ["mobile-chrome-budget", "advisory"],
     ["orphan-wrapped-row", "advisory"],
     ["typography-and-contrast", "P0"],
@@ -197,7 +199,7 @@ test("rope-web-typography audit-ui.mjs CLI help and invariant analyzer", async (
     touchTargets: [
       { tag: "button", selector: "button.prev", rect: { width: 44, height: 44 }, isInlineParagraphLink: false, inDenseList: false, hasVisibleBorder: false, isTab: false },
       { tag: "a", selector: "a.dense-link", rect: { width: 96, height: 32 }, isInlineParagraphLink: false, inDenseList: true, hasVisibleBorder: false, isTab: false },
-      { tag: "button", selector: "button.step", rect: { width: 40, height: 40 }, compositeRect: { width: 200, height: 44 }, isInlineParagraphLink: false, inDenseList: false, hasVisibleBorder: false, isTab: false },
+      { tag: "button", selector: "button.step", rect: { width: 44, height: 44 }, compositeRect: { width: 200, height: 44 }, isInlineParagraphLink: false, inDenseList: false, hasVisibleBorder: false, isTab: false },
     ],
     chromeBudget: { firstContentTop: 340 },
     orphanRows: [],
@@ -269,14 +271,15 @@ test("rope-web-typography audit-ui.mjs CLI help and invariant analyzer", async (
   assert.equal(dialogLowZ.summary.advisory, 1);
   assert.equal(dialogLowZ.summary.P2, 0);
 
-  // 矛盾-03：高密度列表内宽度 < 24px 的 <a> 触发 P1（minDenseW = 23.5）
+  // 矛盾-03：不足 24px 的孤立目标按 spacing exception 候选标记并交由人工核查。
   const narrowDenseLink = analyzeAuditSnapshot({
     viewport: { width: 390, height: 844 },
     touchTargets: [
       { tag: "a", selector: "a.narrow-dense", rect: { width: 18, height: 32 }, isInlineParagraphLink: false, inDenseList: true, hasVisibleBorder: false, isTab: false },
     ],
   });
-  assert.equal(narrowDenseLink.summary.P1, 1);
+  assert.equal(narrowDenseLink.summary.P1, 0);
+  assert.equal(narrowDenseLink.findings.some((f) => f.invariant === "touch-target-spacing-review" && f.ruleType === "heuristic"), true);
 
   // 矛盾-02：缺失 Playwright 时应安全降级并写出 01-audit-metrics.json
   const outDir = await mkdtemp(join(tmpdir(), "rope-audit-degraded-"));
