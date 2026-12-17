@@ -17,8 +17,6 @@ disable-model-invocation: true
 | [代理模板](references/agent-templates.md) | 中等深度正文及禁止嵌套派生 |
 | [pi 示例](references/pi-adapter.md) | 一轮完整探测与写入 |
 | [模型分配](references/ranking.md) | 排名、离线启发式、置信度 |
-| [离线用例](references/offline-ranking-fixture.md) | 调研失败仍以低置信度分配 |
-| [探测用例](references/discovery-fixtures.md) | 演练检查 |
 | [调研模式](references/explore-research-mode.md) | explore 外部调研 |
 | [退回率回放](references/bounce-rate-replay.md) | 规划模型选择测量协议 |
 
@@ -90,7 +88,7 @@ disable-model-invocation: true
 <a id="7-report"></a>
 ### 7. 报告
 
-只返回短报告：宿主及识别方式、置信度、来源摘要、已写代理路径和清单路径、缺口 / 降级，如 research_offline、no_agent_mechanism；发现旧 rope-verify/settings.json 固定配置时提示迁移。
+只返回短报告：宿主及识别方式、置信度、来源摘要、已写代理路径和清单路径、缺口 / 降级（如 `research_offline`、`no_agent_mechanism`）。
 
 <a id="concurrency"></a>
 ## 并发
@@ -107,7 +105,7 @@ rope-go 可通过宿主机制对不相交前沿派多个 rope-implementer。每�
 <a id="soft-degrade-contract-for-consumers"></a>
 ## 使用方软降级
 
-清单或 rope-* 代理缺失时，rope-go / rope-finish 用通用宿主叶子，记录 `preset_missing` 后继续；不硬阻塞、不自动刷新。capability_gaps 也是此路径的信息，不是失败。
+清单或 `rope-*` 代理缺失时，`rope-go` / `rope-grill` / `rope-shape` 用通用宿主叶子，记录 `preset_missing` 后继续；不硬阻塞、不自动刷新。`capability_gaps` 也是此路径的信息，不是失败。
 
 <a id="guardrails"></a>
 ## 护栏

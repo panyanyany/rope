@@ -45,7 +45,7 @@ Rope 预设最少需要：
 ```yaml
 description: ...
 display_name: ...
-tools: ...
+tools: ...            # rope-explore 省略此字段以不限制工具
 model: provider/modelId
 thinking: low|medium|high|...
 prompt_mode: replace
@@ -67,12 +67,3 @@ prompt_mode: replace
 ## 非 pi 宿主
 
 非 pi 按目标宿主的探测 §1–§7。不能在非 pi 运行中写 pi 路径，也不能为任何宿主编造代理路径。
-
-<a id="optional-migrate-hint"></a>
-## 可选迁移提示
-
-若旧 skills/rope-verify/settings.json 或安装副本仍有 review.subagent 固定配置，提示一次：
-
-> 检测到旧 rope-verify 本地固定配置。本技能预设已替代该渠道；确认 rope-* 代理可用后可删除旧 settings.json。
-
-不能自动删除。

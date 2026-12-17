@@ -23,7 +23,7 @@ web/docs 可用时，只对**当前发现模型**简查编码、成本 / 速度�
 <a id="2-offline--research-fail-heuristics"></a>
 ### 2. 离线或调研失败启发式
 
-按模型 ID 中不区分大小写的**名称及已知类别信号**排名，仍产出三个核心角色分配，记 `confidence: low`，sources 加 `offline heuristics`。
+按模型 ID 中不区分大小写的**名称及已知类别信号**排名，仍产出四个角色分配，记 `confidence: low`，sources 加 `offline heuristics`。
 
 | ID 信号 | 偏向 |
 | --- | --- |
@@ -40,11 +40,12 @@ web/docs 可用时，只对**当前发现模型**简查编码、成本 / 速度�
 
 从可变模型池选择；同模型跨 provider 重复时按 enabledModels 顺序 / 用户默认 provider 打破平局。
 
-1. **explore：**最廉价 / 最快信号，默认 thinking medium；low 容易在调研简报空返回，履行简报契约需要阅读空间。
-2. **reviewer：**剩余最强判断信号，默认 high。
-3. **implementer：**剩余最适合编码的中强模型，通常整体第二强；只有一个强模型可复用 reviewer，默认 medium。
+1. **explore：**最廉价 / 最快信号，默认 thinking `medium`；`low` 容易在调研简报空返回，履行简报契约需要阅读空间。
+2. **reviewer：**剩余最强判断信号，默认 `high`。
+3. **implementer：**剩余最适合编码的中强模型，通常整体第二强；只有一个强模型可复用 reviewer，默认 `medium`。
+4. **runner：**工具调用稳定、响应快的经济或中档模型（用于按步骤执行真实入口旅程并采证），默认 thinking `low`；模型池较少时可复用 `explore` 或低成本 `implementer`。
 
-少于三个模型可复用，尽量不同。只有一个则三个核心角色共用，但沿用各自默认强度。
+少于四个模型可复用，尽量按职责区分。只有一个模型则四个角色共用，但沿用各自默认思考强度。
 
 <a id="4-confidence"></a>
 ### 4. 置信度
@@ -72,7 +73,8 @@ web/docs 可用时，只对**当前发现模型**简查编码、成本 / 速度�
 
 | 角色 | 模型 | thinking |
 | --- | --- | --- |
-| explore | vendor/alpha-flash | low |
+| explore | vendor/alpha-flash | medium |
+| runner | vendor/alpha-flash | low |
 | implementer | vendor/beta-pro | medium |
 | reviewer | vendor/gamma-max | high |
 

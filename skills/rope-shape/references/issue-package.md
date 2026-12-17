@@ -84,35 +84,35 @@
     Documentation update: pending-finish | updated-existing | added-new | no-new-decision | exception-recorded
     Unresolved conflicts: <none，或冲突来源和受影响行为>
 - New decision candidate: none | <ID、范围、风险、已定决策 / 理由；找不到已有来源时，将其不变量 / 边界 / 证据映射到约束包>
-- Constraint Bundle:
+- Constraint Bundle（引用上方决策 ID 与新候选 ID，不重复抄写全文）:
   - Decision sources: <ID 和路径>
   - Decision statuses: <来源状态>
-  - Scope: <全 issue 及切片 / e2e / verify 映射>
-  - Invariants: <ID 或精简列表>
+  - Scope: <全 issue 及各 Slice / e2e / verify 映射>
+  - Invariants: <ID 或精简全局不变量列表>
   - Public seams: <已确认边界>
   - Forbidden shortcuts: <ID 或精简列表>
-  - Acceptance evidence: <测试、集成、审查或文档证据>
+  - Acceptance evidence: <测试、集成、审查或文档证据索引>
   - Open conflicts: <none 或明确冲突>
 
 ## References
 
-- Research: `.rope/research/<topic>.md#<anchor>`
+- Research: `.rope/research/<topic>.md#<anchor>`（纯内部小改动写 `research: not-needed — <原因>`）
 - Spec: `.rope/specs/<area>/<topic>.md`
 - ADR: `.rope/adr/NNNN-slug.md`
 
 ## Open Questions / Human Gates
 
-- <问题或授权项>
+- <未决问题或授权索引>
 
-## Gate Decisions
+## Gate Decisions（仅记录非 E2E 动作授权；E2E 逐项授权细则记在 `e2e.md` 并以 `E#` 引用）
 
-- Gate: <验证名称>
+- Gate: <动作名称或 `E#` 引用>
 - Decision: approved | skipped | user-run | blocked | not-run-waived
-- Approved action: <动作而非精确命令；已批准 agent-with-gate 必填>
+- Approved action: <动作而非精确命令；已批准高风险动作必填>
 - Scope: <仓库 / 环境 / 资源边界>
 - Risk: <需要授权的理由>
 - Pass criteria: <可观察的成功条件>
-- Failure report: <失败时用户或 agent 应报告的内容>
+- Failure report: <失败时应报告的内容>
 - Forbidden out-of-scope actions: <需要重新批准的动作>
 ```
 
@@ -125,33 +125,33 @@ Execution mode: worktree | shared   # shape 探测；go 使用，可降级但须
 
 ## Graph summary
 
-<报告执行者编译出的图，不手算：初始就绪数、各层宽度、最长阻塞链、跨层偏好边。n 层链无论窗口多大都需要 n 轮串行。>
+<由父编排器从 `Blocked by` 推导，不靠直觉猜测：初始就绪数、各层宽度、最长阻塞链、跨层偏好边。n 层必要依赖链无论窗口多大都需要 n 轮串行。>
 
 ## Behavior Matrix（issue 行为规范 — BDD）
 
-| 行为（适合时使用 Given/When/Then） | 适用？ | 验证位置 |
-| --- | --- | --- |
-| 主路径 | yes/no | 工单 TDD / issue 结束审查 |
-| 其他输入或入口 | yes/no | 工单 TDD / 审查 |
-| 空或缺失输入 | yes/no | 工单 TDD |
-| 无效或格式错误输入 | yes/no | 工单 TDD |
-| 依赖不可用或未就绪 | yes/no | 工单 TDD |
-| 重复或幂等情形 | yes/no | 工单 TDD |
-| 边界或限额情形 | yes/no | 工单 TDD |
-| 已有行为兼容性 | yes/no | 审查 |
-| 真实入口行为（真实 API / 环境语义） | yes/no | e2e.md + 审查探测 |
+| ID | 行为（适合时使用 Given/When/Then） | 适用？ | 验证位置 |
+| --- | --- | --- | --- |
+| B1 | 主路径 | yes/no | 切片 TDD / issue 结束审查 |
+| B2 | 其他输入或入口 | yes/no | 切片 TDD / 审查 |
+| B3 | 空或缺失输入 | yes/no | 切片 TDD |
+| B4 | 无效或格式错误输入 | yes/no | 切片 TDD |
+| B5 | 依赖不可用或未就绪 | yes/no | 切片 TDD |
+| B6 | 重复或幂等情形 | yes/no | 切片 TDD |
+| B7 | 边界或限额情形 | yes/no | 切片 TDD |
+| B8 | 已有行为兼容性 | yes/no | 审查 |
+| B9 | 真实入口行为（真实 API / 环境语义） | yes/no | e2e.md + 真实入口执行 |
 
 ## Slice 1: <标题>
 
 - Status: pending
-- Kind: vertical | contract | wide-refactor-expand | wide-refactor-migrate | wide-refactor-contract
+- Kind: vertical | component | prefactor | contract | wide-refactor-expand | wide-refactor-migrate | wide-refactor-contract
 - Goal: <切片实现的用户视角端到端结果，不是层列表>
 - Demo path: <切片落地后可演示的行为，不能是层名>
 - Blocked by: none | Slice N, … (<逐边标记：file-overlap | seam-required | methodology-order>)
-- Scope: <路径 / 区域边界；并行时与同批切片不相交>
+- Scope: <路径 / 区域边界；shared 同波次与并行切片不相交>
 - Owned files: <明确拥有文件；shared 同波次归属唯一；已记录 worktree 模式允许重叠，用 file-overlap 边表示>
 - Size cap: <默认约 400 行 diff 或 4 个拥有文件；超出则拆分>
-- Matrix rows:
+- Matrix rows: <如 B1, B3>
 - Constraint IDs: <必填：适用全局及切片 ID；或 none 及已核验不适用理由>
 - Required reading: <必填：对应 ID 的生效来源路径及章节，含状态 / 范围上下文；或 none 及理由>
 - Required evidence: <矩阵证据 ID + 架构证据 ID；前者引用证明的行，后者引用约束 ID；包括来源阅读、Architecture landing、受影响检查 / 例外差异证据>
@@ -185,11 +185,12 @@ Architecture landing（架构落点）最多三行，说明复用的已有职责
 
 Architecture evidence: <约束 / 决策 ID 及本项验证的行为或不变量>
 Mechanism: browser-walk | cli | api | file-inspect | judgment | credentialed | unreachable
-Executor: agent | agent-with-gate | user | not-run   ← go/verify 按宿主能力探测确定，不在 shape 固化
+Executor: agent | agent-with-gate | user | not-run   ← go 按宿主能力探测确定，不在 shape 固化
 Risk: local-readonly | local-write | remote-readonly | remote-write | production | human-judgment
 Gate Decision: not-required | approved | skipped | user-run | blocked | not-run-waived
 Approved Action: <动作而非精确命令；已批准 agent-with-gate 必填>
 Scope: <仓库 / 环境 / 资源边界>
+Reason: <not-run、skipped、waived 或阻塞时必填；正常执行可省略>
 Command or Steps:
 - <命令或步骤>
 Pass Criteria:
@@ -199,5 +200,5 @@ Failure Report:
 Forbidden Out-of-Scope Actions:
 - <需要重新批准的动作>
 Result:
-- pending
+- pending   # 终态枚举：agent_passed | agent_failed | user_confirmed | waived | skipped_by_user_at_shape | blocked_on_gate | blocked_on_user | not_run_with_reason
 ```

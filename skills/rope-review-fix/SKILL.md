@@ -1,6 +1,6 @@
 ---
 name: rope-review-fix
-description: 审查本次改动集的可维护性，输出分级发现，并只修复必修和应修项。用户要求审查或清理当前改动时按名称调用。
+description: 审查本次改动集的可维护性、意外修改与顶层设计，输出分级发现，并只修复必修和应修项。用户要求审查或清理当前改动时按名称调用。
 ---
 
 # Rope Review Fix：改动审查与修复
@@ -14,7 +14,7 @@ description: 审查本次改动集的可维护性，输出分级发现，并只�
    - **可维护性审查**：按 [review-checks.md](references/review-checks.md) 检查改动及其上下游调用链，结果写入 `findings.md`（从 `可维护性-01` 起编号）。
    - **意外修改与行为偏移审查**：按 [unintended-changes-checks.md](references/unintended-changes-checks.md) 检查最近所有修改，排查无关改动和意外的行为偏移，结果写入 `findings-unintended.md`（从 `意外修改-01` 起编号）。
    - **顶层设计与模块层次审查**：按 [top-level-design-checks.md](references/top-level-design-checks.md) 从顶层设计角度检查相关模块层次、关系是否清晰易懂以及是否过度嵌套，结果写入 `findings-architecture.md`（从 `顶层设计-01` 起编号）。
-   全部子代理完成后，输出汇总总结报告。
+   全部子代理完成后，在对话中输出简短汇总（三份发现文件均已落盘）。
 3. 重新读取 `findings.md`、`findings-unintended.md` 和 `findings-architecture.md`，按 [disposition-rules.md](references/disposition-rules.md) 给每项定级（不同环节指向同一底层问题时合并为一条并保留全部原编号），把结果写入同目录的 `decisions.md`。
 4. 重新读取 `decisions.md` 并实施修复。只修改必修和应修项。完成后报告已实施项、未实施项及原因。
 

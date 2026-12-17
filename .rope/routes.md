@@ -109,13 +109,13 @@
 先读：
 
 - `.rope/adr/0015-agent-mode-e2e-acceptance-stage.md`
-- `skills/rope-go/references/execution-rules.md` （E2E 验收阶段章节）
+- `skills/rope-go/references/e2e-acceptance.md` （E2E 验收阶段）
 - `skills/rope-harness-presets/references/role-schema.md` （runner 角色）
 - `.rope/CONTEXT.md` （结束审查、E2E runner 术语）
 
 验证：
 
-- 文件检查：execution-rules、ADR 0015、CONTEXT、角色契约引用闭环
+- 文件检查：e2e-acceptance、ADR 0015、CONTEXT、角色契约引用闭环
 - 再生成预设安装到全局前需用户确认（AGENTS 规则）
 
 说明：

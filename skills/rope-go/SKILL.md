@@ -10,7 +10,10 @@ description: 执行 .rope issue 包：TDD 切片、架构继承、一次 issue �
 
 所有产品代码和测试编辑必须通过简报交给实现者。需要纠正实现时，父编排器修改简报并重新派发，不自行接管代码修改。这样可以保持角色边界，并减少父会话的上下文占用。
 
-执行规则、简报、测试范围及故障手册：[执行规则](references/execution-rules.md)。
+执行规则、简报与测试范围：[执行规则](references/execution-rules.md)。
+全部切片合并后读：[issue 结束审查](references/end-of-issue-review.md)。
+结束审查批准后读：[E2E 验收阶段](references/e2e-acceptance.md)。
+仅失败或异常时读：[故障手册](references/fault-manual.md)。
 实现者必读、父编排器启动时无需读：[TDD 手册](references/tdd.md)。按简报契约传递核实后的绝对路径，不复制正文。
 架构约束、检查 / 例外证据及合并门槛：[架构检查](references/architecture-gates.md)。
 
@@ -38,7 +41,7 @@ description: 执行 .rope issue 包：TDD 切片、架构继承、一次 issue �
 <a id="investigation-map"></a>
 ## 调查图
 
-shape 初始化 `<issue>/map.md`，每行记录一个当前事实，并附路径和日期。使用 shared 时，叶子工作者在各自不相交的范围内修正被证伪条目。使用 worktree 时，叶子返回修正内容，由父编排器在合并后写入。
+有探索事实时，shape 初始化 `<issue>/map.md`，每行记录一个当前事实，并附路径和日期；无需探索的小包可省略。无论 worktree 还是 shared 模式，叶子只在返回摘要中报告被证伪或需补充的条目，由父编排器在合并或波次收尾时统一写入，避免并发修改共享文件。
 
 <a id="end-of-issue-review"></a>
 ## issue 结束审查
@@ -47,17 +50,17 @@ shape 初始化 `<issue>/map.md`，每行记录一个当前事实，并附路径
 
 在同一消息中派发两个未参与实现的只读叶子工作者：
 
-- **规范扫描器**使用 explore 预设，执行受影响的 lint、typecheck 和 build 检查，不运行产品。
-- **行为审查者**使用 `rope-reviewer`，只读检查行为矩阵、架构来源、组装 diff 和高风险边界。
+- **规范扫描器**使用 `rope-explore` 预设，执行全部已声明适用架构检查以及按影响选择的 lint、typecheck、build，并按规范与异味基线快扫，不运行产品。
+- **行为审查者**使用 `rope-reviewer`，只读检查行为矩阵、架构来源、组装 diff、例外差异和高风险边界。
 
-父编排器按固定规则汇总结论，以较差结论为准。阻塞发现原样放入一份修复简报；复审只检查修复差量。首个未缩小阻塞集合的轮次必须停止自动修复，并交给用户决定。
+父编排器按固定规则汇总结论，以较差结论为准。阻塞发现原样放入一份修复简报；复审只检查修复差量。首个未缩小阻塞集合的轮次必须停止自动修复，并交给用户决定。完整规则见[issue 结束审查](references/end-of-issue-review.md)。
 
 <a id="e2e-acceptance-stage"></a>
 ## E2E 验收阶段
 
 审查批准后，父编排器启动项目声明的一套共享服务栈，并派发 `rope-e2e-runner`。每个 runner 只读代码，通过真实入口执行一条用户旅程。资源不相交且会话隔离时，并行执行；父编排器不得代替 runner。
 
-每个必需 E2E 项必须有通过证据，或有用户逐项明确豁免。验证失败时，按有界修复循环处理，并在新 HEAD 上重跑受影响旅程。完整规则见[执行规则](references/execution-rules.md#e2e-acceptance-stage-after-review-approve)。
+每个必需 E2E 项必须有通过证据（`agent_passed` / `user_confirmed`），或有用户逐项明确豁免 / 跳过（`waived` / `skipped_by_user_at_shape`）。验证失败时，按有界修复循环处理，合并后依次完成代码差量复审、在新 HEAD 重新部署、重跑受影响旅程和共享入口冒烟测试。完整规则见[E2E 验收阶段](references/e2e-acceptance.md#e2e-acceptance-stage-after-review-approve)。
 
 <a id="stop--report"></a>
 ## 停止与报告

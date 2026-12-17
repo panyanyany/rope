@@ -32,6 +32,10 @@ _Avoid_: <歧义同义词>
 - Source roots:
 - Test roots:
 - Build/test commands:
+- Worktree setup: Unknown   # 幂等准备脚本 / host-managed / Unknown
+- Test tiers: Unknown       # quick / full 命令及耗时；可由 rope-shape 推导
+- Test policy: Unknown      # fast-iteration | full-at-freeze | Unknown
+- E2E entrypoints: Unknown  # 真实入口启动命令、就绪探测与关闭方式；无则写 none
 
 ## Common Work Routes
 
@@ -62,6 +66,25 @@ Notes:
 ## Usage
 
 改代码前读目标区域相关规范。修复缺陷或发现可复用契约后，更新最小相关规范。
+```
+
+## `.rope/specs/guides/behavior-matrix.md`
+
+```md
+# 行为矩阵指南
+
+- 切片测试在公共边界证明契约承诺的行为，不测试私有实现细节。
+- `tasks.md` 的 Behavior Matrix 列出适用路径（主路径、空/无效输入、依赖异常、幂等、边界、兼容性），每行映射到切片或 `e2e.md`。
+- 仅将模拟无法证明的真实环境行为写入 `e2e.md`。
+```
+
+## `.rope/specs/guides/integration-boundary.md`
+
+```md
+# 集成边界指南
+
+- 外部依赖（HTTP、数据库、时钟、文件系统）集中在狭窄端口，测试替换端口而非模拟内部模块。
+- 涉及跨边界改动时，在 `prd.md` Testing Decisions 明确 `Seams under test` 与真实环境验证分工。
 ```
 
 <a id="agent-doc-block"></a>

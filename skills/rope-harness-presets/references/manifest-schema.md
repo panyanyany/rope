@@ -16,12 +16,9 @@
   "skill": "rope-harness-presets",
   "confidence": "low",
   "sources": [
-    "从 ~/.codex/agents/*.toml 本地示例核验代理注册",
+    "从 ~/.pi/agent/agents/*.md 本地示例核验代理注册",
     "enabledModels 来自 ~/.pi/agent/settings.json",
     "离线启发式"
-  ],
-  "capability_gaps": [
-    "宿主不能派生固定模型子代理，报告为继承设置"
   ],
   "roles": {
     "implementer": {
@@ -47,7 +44,7 @@
     "explore": {
       "agent": "rope-explore",
       "model": "provider/modelId",
-      "thinking": "low",
+      "thinking": "medium",
       "path": "~/.pi/agent/agents/rope-explore.md"
     }
   }
@@ -84,7 +81,7 @@
 <a id="soft-degrade-contract-consumers"></a>
 ## 使用方软降级
 
-使用方包括 `rope-go` 和 `rope-finish`。
+使用方包括 `rope-go`、`rope-grill` 和 `rope-shape`。
 
 1. 清单存在且映射角色，优先指定 rope-* 代理及默认模型 / 强度。
 2. 缺失、不可读、仅缺口无角色时，记录 preset_missing，用不强制模型的通用叶子继续；不硬阻塞、不自动运行本技能。能力缺口同样记录并继续。

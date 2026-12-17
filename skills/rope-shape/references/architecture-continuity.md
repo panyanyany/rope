@@ -1,7 +1,7 @@
 <a id="architecture-continuity"></a>
 # 架构连续性
 
-shape、go、verify、finish 共用本参考。issue 包只负责传递约束；`.rope/adr/` 和 `.rope/specs/` 仍是决策来源。
+grill、shape、go、finish 共用本参考。issue 包只负责传递约束；`.rope/adr/` 和 `.rope/specs/` 仍是决策来源。
 
 把检索到的段落当作要求，或修改决策前，先读[现行文档契约](../../rope-clear/references/current-docs.md)，核对状态、范围及替代关系。仅有 grep 命中不构成约束。
 
@@ -24,24 +24,7 @@ shape 定向查阅 `.rope/GLOSSARY.md`、routes、已确认边界、任务引用
 <a id="decision-record"></a>
 ## 决策记录
 
-每个相关来源在 `prd.md` 中单列一项；保留字段和枚举名，内容用中文：
-
-```md
-- ID: D1
-  Source: .rope/adr/NNNN-slug.md or .rope/specs/area/topic.md
-  Decision status: active | superseded | deprecated | provisional | unknown
-  Scope: <覆盖的行为与边界>
-  Decision disposition: inherit | extend | supersede | exception | not-applicable
-  Inherited invariants:
-    - <行为或依赖不变量>
-  Affected public interfaces: <接口边界或 none>
-  Forbidden shortcuts:
-    - <虽能过浅层测试却违反决策的偷懒路径>
-  Required evidence: <测试、集成检查、审查判断或文档>
-  Applies to: issue | Slice N | e2e | verify
-  Documentation update: pending-finish | updated-existing | added-new | no-new-decision | exception-recorded
-  Unresolved conflicts: <none，或来源及受影响行为>
-```
+每个相关来源在 `prd.md` 中单列一项，字段模板见[issue 包模板](issue-package.md)的 `## Architecture Impact`。
 
 `Decision status` 描述来源状态，`Decision disposition` 描述本 issue 的处理方式，不能混用。来源状态 `unknown` 只有在不确定性可能改变适用规则或处置时才阻塞；否则显式保留该不确定性。
 
@@ -72,17 +55,7 @@ shape 定向查阅 `.rope/GLOSSARY.md`、routes、已确认边界、任务引用
 <a id="constraint-bundle"></a>
 ## 约束包
 
-`prd.md` 保存唯一完整约束包，包含：
-
-- 决策来源与来源状态。
-- 范围。
-- 不变量。
-- 公共边界。
-- 禁止的捷径。
-- 验收证据。
-- 未解冲突与新候选。
-
-将每项决策和不变量映射到 `issue`、一个或多个切片、`e2e` 或 `verify`，并说明证明它的证据。`tasks.md` 只引用 ID 和切片适用性，不复制完整包。
+`prd.md` 保存唯一完整约束包（通过引用决策 ID 与新候选 ID，映射范围、不变量、公共边界、禁止捷径、验收证据与未解冲突）。将每项决策和不变量映射到 `issue`、切片、`e2e` 或 `verify`；`tasks.md` 只引用 ID 和切片适用性，不复制完整包。
 
 父编排器保留完整包。每个切片必须有非空 `Constraint IDs:`，以及带章节名的 `Required reading:` 路径，涵盖全局适用和切片专属 ID。选取足以明确职责归属、公共边界和禁止捷径的最小来源章节，并带上状态 / 范围 / 替代关系上下文。包摘要不能代替读取生效来源。
 

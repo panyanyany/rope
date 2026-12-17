@@ -15,7 +15,7 @@ Public behavior / 矩阵行（人类语言的验收要求）
         ↓
 本片下一项验收（重复）
         ↓
-issue 级 E2E + verify（组装行为，不逐单元重做 TDD）
+issue 结束审查 + E2E 验收（组装行为，不逐单元重做 TDD）
 ```
 
 - **验收行为：**切片的 `Public behavior` 句子及其拥有的行为矩阵行。优先用 `.rope/GLOSSARY.md` 术语，旧文档查找遵守[现行文档契约](../../rope-clear/references/current-docs.md#project-language)。

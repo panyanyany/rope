@@ -12,7 +12,7 @@
 | --- | --- |
 | `~/.pi/agent/` | pi |
 | `~/.codex/` | codex |
-| `~/.gemini/` 或项目 `.agents/agents/` | agy / Antigravity CLI |
+| `~/.gemini/` | agy / Antigravity CLI |
 
 多个候选则列证据、只问一次并记答案。无特征和自述则 `host_unidentified`，停止且不写入。
 

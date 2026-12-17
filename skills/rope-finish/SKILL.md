@@ -21,12 +21,12 @@ disable-model-invocation: true
 - 已存在 `.rope/issues/<issue>/prd.md`、`tasks.md`、`e2e.md`。
 
 <a id="stage-1--verify-paperwork-gate-read-only"></a>
-## 第一阶段：Verify（文书检查，只读）
+## 第一阶段：Verify（文书检查，不改代码）
 
-依次检查以下五项。如果 verify.md 已有 `Verdict: PASS` 轮次，且此后状态没有变化，可以跳过本阶段：
+依次检查以下五项。如果 `verify.md` 已有 `Verdict: PASS` 轮次且此后状态未变，或用户已明确豁免 issue 级 verify，可以跳过本阶段并记录理由：
 
 1. 确认结束审查已执行。记录必须包含结论行、运行或代理身份及修复轮次。如果存在 `review_degraded`，还必须有原因。
-2. 确认每个 E2E 项都有终态记录：`agent_passed`、`user_confirmed`、`waived`、`blocked_on_gate`、`blocked_on_user` 或 `not_run_with_reason`。如果 `agent_failed` 或 `pending` 未经复验就被算作完成，退回 go 重跑或保持阻塞。如果条目标为 user，但宿主工具已支持其验证机制，退回 agent 执行。终态不等于通过；关闭条件仍按验证规则检查。
+2. 确认每个 E2E 项都有终态记录：`agent_passed`、`user_confirmed`、`waived`、`skipped_by_user_at_shape`、`blocked_on_gate`、`blocked_on_user` 或 `not_run_with_reason`。如果 `agent_failed` 或 `pending` 未经复验就被算作完成，退回 go 重跑或保持阻塞。如果尚未通过的条目标为 `user`，但宿主工具已支持其验证机制，退回 agent 执行。终态不等于通过；关闭条件按[验证规则](references/verify-rules.md#verdict)与[E2E 交付门槛](../rope-go/references/e2e-acceptance.md#e2e-acceptance-stage-after-review-approve)检查。
 3. 核对每个切片的提交，并确认没有无关未提交文件。
 4. 按[架构检查](../rope-go/references/architecture-gates.md)核对架构记录，不重新审查代码。确认包已就绪，每片都有约束 ID、必读章节、实际来源阅读记录和编辑前架构落点证据；不适用时必须说明理由。如果遗漏了编辑前步骤，必须如实记录遗漏、补救及审查者接受结果，不得补写成已经提前完成。继续核对接受代码状态上的完整声明架构检查证据、逐项例外差异理由、审查结果和已确认的变更处置。集成合并还需有候选提交、目标提交和协调记录。
 5. 抽查行为矩阵行引用的证据。只核对已有记录，不重新运行验证。

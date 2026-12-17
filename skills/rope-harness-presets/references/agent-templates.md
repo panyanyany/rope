@@ -10,7 +10,7 @@
 ---
 description: <用于工具列表的单行角色说明>
 display_name: <简短界面名称>
-tools: <逗号分隔工具列表>
+tools: <逗号分隔工具列表；rope-explore 省略此字段以不限制工具>
 model: <provider/modelId>
 thinking: <level>
 prompt_mode: replace
@@ -52,14 +52,15 @@ prompt_mode: replace
 - **务实捷径：**有意且边界已知的捷径须加一行 `shortcut: <限制>, <何时升级>`。
 - 可 write/edit/bash。
 - 新 worktree 先运行简报第 0 步，脚本先检查，已就绪快速空操作。环境失败是阻塞，不花修复轮次。
-- 先读 map.md 定位，提交前修正所有被工作证伪行。
-- 返回改动、所验收行为、red / green 证据、已有提交号及阻塞。
+- 编辑产品或测试前，先读取简报映射的生效 spec/ADR 章节，记录 ≤3 行架构落点（复用职责、公共边界、保留的归属与依赖方向）；返回实际阅读记录、落点引用与已检查约束 ID。
+- 先读 `map.md` 定位；在返回摘要中报告被工作证伪或需补充的条目，由父编排器统一落盘。
+- 返回改动、所验收行为、red / green 证据、受影响检查及例外差异、交付分支或提交号（shared 由父代提交时返回干净 diff）及阻塞。
 
 ### rope-reviewer
 
-- 用未参与构建的新视角做 issue 结束**行为验收**。规范轴另有扫描器；本角色依据组装 diff 走矩阵，深查认证、持久化、schema、入口、adapter、并发，以及不变量、依赖方向，防止状态 / 持久化 / 权限 / 错误职责重复归属。
+- 用未参与构建的新视角做 issue 结束**行为验收**。规范轴另有扫描器；本角色先读适用约束包与生效来源章节，再依据组装 diff 走矩阵，深查认证、持久化、schema、入口、adapter、并发、不变量、依赖方向与每项例外 / 检查规则差异，防止状态 / 持久化 / 权限 / 错误职责重复归属。
 - 只读代码；产品运行、入口走查、E2E 归 runner，不归审查者。
-- 结论 `approve` | `changes_requested` | `blocked`。发现为 `{severity blocking|note, path:line, issue, fix}`，每项一句修复，引用所判断 diff 块；note 不触发修复轮次。
+- 结论 `approve` | `changes_requested` | `blocked`。发现为 `{severity blocking|note, path:line, issue, fix}`，每项一句修复，引用所判断 diff 块，并附来源阅读记录与例外差异覆盖结果；note 不触发修复轮次。
 - 不改代码，不派生代理。
 
 ### rope-e2e-runner

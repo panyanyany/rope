@@ -6,9 +6,9 @@ verify 在 `rope-finish` 第一阶段执行；下文的 verify 均指该阶段�
 <a id="verdict"></a>
 ## 结论
 
-- `PASS`：文书完整，审查已记、E2E 终态、工作树干净、架构继承和检查 / 例外记录齐全。不宣称产品真实正确；产品判断来自结束审查及 E2E 证据。
-- `CHANGES_REQUESTED`：需 go 修复循环补齐的文书缺口，如漏记审查、E2E 漂移、缺提交。
-- `BLOCKED`：需要人工决定，如审查记录的真实环境失败、PRD 冲突不明、缺凭据。列出阻塞，不编造结论。
+- `PASS`：文书完整，审查已记、每个必需 E2E 项均有通过证据（`agent_passed` / `user_confirmed`）或用户逐项明确豁免 / 跳过（`waived` / `skipped_by_user_at_shape`）、工作树干净、架构继承和检查 / 例外记录齐全。不宣称产品真实正确；产品判断来自结束审查及 E2E 证据。
+- `CHANGES_REQUESTED`：需返回 `rope-go` 补齐的文书或验证缺口，如漏记审查、E2E 漂移（`agent_failed` / `pending` 未复验）、缺提交或脏树。
+- `BLOCKED`：需要人工决定或存在未豁免的阻塞 / 未执行必需 E2E 项（如 `blocked_on_gate`、`blocked_on_user`、`not_run_with_reason`）、审查记录的真实环境失败、PRD 冲突不明、缺凭据。列出阻塞，不编造结论。
 
 <a id="finding-severity"></a>
 ## 发现严重度
@@ -59,4 +59,10 @@ PASS | CHANGES_REQUESTED | BLOCKED
 <a id="fix-loop"></a>
 ## 修复循环
 
-结论为 `CHANGES_REQUESTED` 时，父编排器编写修复简报并派发实现叶子。修复后，只针对 must-fix 项追加 Round N+1。如果 must-fix 集合不变，或发现设计、需求缺陷，停止自动修复并交给用户决定。
+结论为 `CHANGES_REQUESTED` 时，按缺口类型交回 `rope-go` 对应角色补齐（禁止让实现者自审或替代 runner）：
+
+- 缺提交、代码或文档补救：父编排器编写修复简报派发实现叶子。
+- 漏记或缺失结束审查：按[issue 结束审查](../../rope-go/references/end-of-issue-review.md)派发扫描器与审查者。
+- E2E 漂移或未复验：按[E2E 验收阶段](../../rope-go/references/e2e-acceptance.md)启动服务栈并派发 `rope-e2e-runner`。
+
+补齐后，只针对 must-fix 项追加 Round N+1。如果 must-fix 集合不变，或发现设计、需求缺陷，停止自动修复并交给用户决定。

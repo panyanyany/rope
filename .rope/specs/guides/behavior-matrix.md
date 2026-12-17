@@ -30,5 +30,5 @@ shape 或实现 issue 时，用行为矩阵显式列必需场景，并指定验�
 
 - 仅适用行标 yes，每个 yes 都有测试、冒烟或有理由豁免。
 - tasks.md 声称不算证据，必须有代码或记录的运行输出。
-- 测试接口的证明范围在[Testing Decisions 和切片测试](../../../skills/rope-shape/references/issue-package.md)声明；[行为审查](../../../skills/rope-go/references/execution-rules.md#reviewer-brief)判断是否证明切片承诺。[E2E 修复](../../../skills/rope-go/references/execution-rules.md#e2e-acceptance-stage-after-review-approve)区分代码回归与环境 / 部署验证。
+- 测试接口的证明范围在[Testing Decisions 和切片测试](../../../skills/rope-shape/references/issue-package.md)声明；[行为审查](../../../skills/rope-go/references/end-of-issue-review.md#reviewer-brief)判断是否证明切片承诺。[E2E 修复](../../../skills/rope-go/references/e2e-acceptance.md#e2e-acceptance-stage-after-review-approve)区分代码回归与环境 / 部署验证。
 - issue verify 只查 go 后已记录审查 / E2E，不判代码 / 产品，不仅凭切片自报验收。
