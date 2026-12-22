@@ -99,6 +99,9 @@ test("the CLI still reports usage and installs the bundled skills", async () => 
     for (const script of ["audit-ui.mjs", "layout-metrics.mjs", "compare-ui.mjs"]) {
       await assertReadable(join(target, "rope-web-typography", "scripts", script));
     }
+    for (const bench of ["cases.md", "answer-key.md"]) {
+      await assertReadable(join(target, "rope-tech-article-review", "benchmarks", bench));
+    }
     await assertRemoved(join(target, "rope-go", "workflows"));
     await assertRemoved(join(target, "rope-retired"));
     await assertReadable(join(target, "rope-harness-presets", "settings.json"));

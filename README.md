@@ -85,7 +85,7 @@ npx git+https://github.com/WufeiHalf/rope.git add --target ./.agents/skills
 | `rope-quick` | 在单个上下文窗口内完成小任务；触及停止条件时返回完整流程。 |
 | `rope-harness-presets` | 将叶子角色绑定到宿主的原生代理预设。 |
 | [`rope-web-typography`](skills/rope-web-typography/SKILL.md) | 评审网页布局、字号、密度和热区，通过同条件截图和逐项测量验证改造效果。 |
-| [`rope-tech-article-review`](skills/rope-tech-article-review/SKILL.md) | 用双路并行只读子代理审核技术文章的事实合规与扫读短句节奏，供独立审稿或其他文章技能调用。 |
+| [`rope-tech-article-review`](skills/rope-tech-article-review/SKILL.md) | 用双路并行只读子代理审核技术文章的事实合规、扫读短句与读者视角用词，并内置 12 题盲测题库用于评估模型审核匹配率。 |
 
 <a id="rope-layout"></a>
 <a id="rope-布局"></a>
