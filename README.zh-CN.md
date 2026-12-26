@@ -84,6 +84,8 @@ npx git+https://github.com/WufeiHalf/rope.git add --target ./.agents/skills
 | `rope-clear` | 按已批准批次整理文档，迁移旧布局，并保留正式决策历史。 |
 | `rope-quick` | 在单个上下文窗口内完成小任务；触及停止条件时返回完整流程。 |
 | `rope-harness-presets` | 将叶子角色绑定到宿主的原生代理预设。 |
+| [`rope-toy-craft`](skills/rope-toy-craft/SKILL.md) | 制作、打磨或独立盲审互动玩具、解压小游戏与高质感微交互的材质、手感、声音与边界体验。 |
+| [`rope-game-craft`](skills/rope-game-craft/SKILL.md) | 面向 Web/2D 与轻 3D 浏览器小游戏：先按品类检索沉淀一手经典教程知识库，再完成原型制作、手感与性能打磨或隔离盲审。 |
 
 <a id="rope-layout"></a>
 <a id="rope-布局"></a>
